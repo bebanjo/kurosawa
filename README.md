@@ -43,8 +43,11 @@ Install both modules in your local Maven repository before using the dependency 
 
 Current coordinates:
 
-- Core client: `com.mgx:kurosawa:0.1.0-SNAPSHOT`.
-- Spring Boot starter: `com.mgx:kurosawa-spring-boot-starter:0.1.0-SNAPSHOT`.
+- Core client: `tv.mediagenix:kurosawa:0.1.0-SNAPSHOT`.
+- Spring Boot starter: `tv.mediagenix:kurosawa-spring-boot-starter:0.1.0-SNAPSHOT`.
+
+The Maven group is `tv.mediagenix`, following the company's reversed domain name.
+Public Kotlin packages use `tv.mediagenix.kurosawa`.
 
 Source JARs are included. The group and version are configured in `build.gradle.kts`.
 Artifacts have not been published to Maven Central, and remote publication is not configured.
@@ -58,7 +61,7 @@ Use HTTPS for authenticated connections.
 ### Mediagenix Base: username and password to JWT
 
 ```kotlin
-import com.mgx.kurosawa.kurosawa
+import tv.mediagenix.kurosawa.kurosawa
 
 val api = kurosawa {
     baseUrl = requireNotNull(System.getenv("MEDIAGENIX_BASE_URL"))
@@ -87,8 +90,8 @@ that excludes credentials, tokens, and the response body.
 ### Environments without authentication
 
 ```kotlin
-import com.mgx.kurosawa.TransportSecurityPolicy
-import com.mgx.kurosawa.kurosawa
+import tv.mediagenix.kurosawa.TransportSecurityPolicy
+import tv.mediagenix.kurosawa.kurosawa
 
 val api = kurosawa {
     baseUrl = "http://localhost:8888/"
@@ -117,13 +120,13 @@ Add the starter, which includes the core client transitively:
 
 ```xml
 <dependency>
-    <groupId>com.mgx</groupId>
+    <groupId>tv.mediagenix</groupId>
     <artifactId>kurosawa-spring-boot-starter</artifactId>
     <version>0.1.0-SNAPSHOT</version>
 </dependency>
 ```
 
-For Gradle: `implementation("com.mgx:kurosawa-spring-boot-starter:0.1.0-SNAPSHOT")`.
+For Gradle: `implementation("tv.mediagenix:kurosawa-spring-boot-starter:0.1.0-SNAPSHOT")`.
 The starter is discovered automatically; package scanning and manual configuration imports
 are not required. These coordinates currently require the [local installation](#local-installation).
 For Gradle consumers, include `mavenLocal()` alongside `mavenCentral()` in your repositories.
@@ -179,7 +182,7 @@ application configuration. Spring Boot resolves environment variables in the con
 Inject the registry and select the tenant and target explicitly:
 
 ```kotlin
-import com.mgx.kurosawa.spring.KurosawaClients
+import tv.mediagenix.kurosawa.spring.KurosawaClients
 import org.springframework.stereotype.Service
 
 @Service
@@ -391,12 +394,12 @@ resources once; response snapshots remain usable independently.
 
 The default standalone converter is `Jackson3ValueConverter`, with Java time support
 and the Kotlin module for optional DTO decoding. Both adapter types implement
-`com.mgx.kurosawa.json.ValueConverter`. Configure mappers before creating clients;
+`tv.mediagenix.kurosawa.json.ValueConverter`. Configure mappers before creating clients;
 custom converters must support concurrent calls.
 
 ```kotlin
-import com.mgx.kurosawa.json.Jackson2ValueConverter
-import com.mgx.kurosawa.json.Jackson3ValueConverter
+import tv.mediagenix.kurosawa.json.Jackson2ValueConverter
+import tv.mediagenix.kurosawa.json.Jackson3ValueConverter
 
 val api = kurosawa {
     baseUrl = "https://base.example.com/"
@@ -477,7 +480,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.mgx:kurosawa:0.1.0-SNAPSHOT")
+    implementation("tv.mediagenix:kurosawa:0.1.0-SNAPSHOT")
 }
 ```
 
@@ -485,7 +488,7 @@ For Maven:
 
 ```xml
 <dependency>
-    <groupId>com.mgx</groupId>
+    <groupId>tv.mediagenix</groupId>
     <artifactId>kurosawa</artifactId>
     <version>0.1.0-SNAPSHOT</version>
 </dependency>
@@ -500,7 +503,7 @@ Full integration with Helios and a live Mediagenix server has not yet been verif
 ## Project structure
 
 ```text
-src/main/kotlin/com/mgx/kurosawa/
+src/main/kotlin/tv/mediagenix/kurosawa/
 ├── KurosawaClient.kt       # Entry point and suspend operations
 ├── KurosawaConfig.kt       # Configuration DSL and validation
 ├── TransportSecurityPolicy.kt

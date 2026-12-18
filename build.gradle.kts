@@ -5,7 +5,7 @@ plugins {
     `maven-publish`
 }
 
-group = "com.mgx"
+group = "tv.mediagenix"
 version = "0.1.0-SNAPSHOT"
 
 repositories {
