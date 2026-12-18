@@ -1,0 +1,25 @@
+kurosawa:
+  tenants-prefix: stats-perform.tenants
+
+stats-perform:
+  tenants:
+    mgx:
+      sports:
+        - soccer
+      target-systems:
+        mgx-base:
+          type: MEDIAGENIX_BASE
+          address: ${STATS_PERFORM_MEDIAGENIX_BASE_API_URL_MGX}
+          requires-auth: false
+          transport-security-policy: ALLOW_HTTP
+    abc:
+      sports:
+        - basketball
+      target-systems:
+        mgx-base:
+          type: MEDIAGENIX_BASE
+          address: ${STATS_PERFORM_MEDIAGENIX_BASE_API_URL_ABC}
+          requires-auth: true
+          user: ${STATS_PERFORM_MEDIAGENIX_BASE_API_USER_ABC}
+          password: ${STATS_PERFORM_MEDIAGENIX_BASE_API_PASSWORD_ABC}
+          transport-security-policy: STRICT_HTTPS

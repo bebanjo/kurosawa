@@ -1,0 +1,20 @@
+# This file is an example for the consuming application, not a bundled default.
+kurosawa:
+  tenants:
+    mgx:
+      target-systems:
+        mgx-base:
+          type: MEDIAGENIX_BASE
+          address: ${MEDIAGENIX_BASE_URL_MGX}
+          requires-auth: true
+          user: ${MEDIAGENIX_BASE_USER_MGX}
+          password: ${MEDIAGENIX_BASE_PASSWORD_MGX}
+          transport-security-policy: STRICT_HTTPS
+          request-timeout: 30s
+    abc:
+      target-systems:
+        mgx-base:
+          type: MEDIAGENIX_BASE
+          address: ${MEDIAGENIX_BASE_URL_ABC:http://localhost:8888}
+          requires-auth: false
+          transport-security-policy: ALLOW_HTTP
