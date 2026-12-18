@@ -1,5 +1,8 @@
 kurosawa:
   tenants-prefix: stats-perform.tenants
+  json:
+    # Select Helios's configured mapper when Jackson 2 and 3 mapper beans coexist.
+    mapper-bean: objectMapper
 
 stats-perform:
   tenants:
@@ -12,6 +15,9 @@ stats-perform:
           address: ${STATS_PERFORM_MEDIAGENIX_BASE_API_URL_MGX}
           requires-auth: false
           transport-security-policy: ALLOW_HTTP
+          services:
+            sports:
+              address: ${STATS_PERFORM_MEDIAGENIX_SPORTS_API_URL_MGX}
     abc:
       sports:
         - basketball
@@ -23,3 +29,6 @@ stats-perform:
           user: ${STATS_PERFORM_MEDIAGENIX_BASE_API_USER_ABC}
           password: ${STATS_PERFORM_MEDIAGENIX_BASE_API_PASSWORD_ABC}
           transport-security-policy: STRICT_HTTPS
+          services:
+            sports:
+              address: ${STATS_PERFORM_MEDIAGENIX_SPORTS_API_URL_ABC}

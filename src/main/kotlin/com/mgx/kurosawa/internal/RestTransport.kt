@@ -1,11 +1,6 @@
 package com.mgx.kurosawa.internal
 
-import com.mgx.kurosawa.ApiException
 import com.mgx.kurosawa.KurosawaConfig
-import com.mgx.kurosawa.auth.Authentication
-import com.mgx.kurosawa.auth.AuthenticationException
-import com.mgx.kurosawa.auth.Credentials
-import com.mgx.kurosawa.auth.MediagenixSession
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
@@ -14,34 +9,40 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
-import io.ktor.http.HttpMethod
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import java.io.Closeable
 import java.net.URI
-import java.util.Base64
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.json.Json
 
 @PublishedApi
 internal class RestTransport(config: KurosawaConfig, private val engine: HttpClientEngine) : Closeable {
     private val baseUrl = config.baseUrl.trimEnd('/') + "/"
     private val authentication = requireNotNull(config.authentication)
-    private val session = (authentication as? Authentication.Mediagenix)?.let { auth ->
-        MediagenixSession { login(auth.credentials) }
-    }
+    private val addresses = config.serviceAddresses.toMap()
+    private val scopes = ConcurrentHashMap<String, ServiceTransport>()
+    private val closed = AtomicBoolean(false)
+    private val legacy = ServiceTransport(this, baseUrl, authentication)
     private val client = HttpClient(engine) {
-        // Never forward credentials through a redirect to an unknown destination.
         followRedirects = false
-        install(HttpTimeout) {
-            requestTimeoutMillis = config.requestTimeout.inWholeMilliseconds
-        }
+        install(HttpTimeout) { requestTimeoutMillis = config.requestTimeout.inWholeMilliseconds }
     }
 
     @PublishedApi
     internal val json: Json = Json { ignoreUnknownKeys = true }
+
+    internal fun service(name: String): ServiceTransport {
+        ensureOpen()
+        return scopes.computeIfAbsent(name) {
+            val address = addresses[name] ?: if (name == "sports") baseUrl + "sport/v1/" else {
+                throw IllegalArgumentException("No address configured for service '$name'")
+            }
+            ServiceTransport(this, address.trimEnd('/') + "/", authentication)
+        }
+    }
 
     @PublishedApi
     internal suspend fun request(
@@ -60,70 +61,23 @@ internal class RestTransport(config: KurosawaConfig, private val engine: HttpCli
         require(uri.path.split('/').none { it == "." || it == ".." }) {
             "Path must not contain traversal segments"
         }
-
-        var authorization = authorizationHeader()
-        var response = send(method, path, query, body, authorization)
-        if (response.status == 401 && session != null) {
-            session.invalidate(requireNotNull(authorization).removePrefix("Bearer "))
-            // Reads may be retried once. Never automatically replay a write.
-            if (method == "GET") {
-                authorization = authorizationHeader()
-                response = send(method, path, query, body, authorization)
-                if (response.status == 401) {
-                    session.invalidate(requireNotNull(authorization).removePrefix("Bearer "))
-                }
-            }
-        }
-        if (response.status !in 200..299) {
-            throw ApiException(response.status, response.body)
-        }
-        return response.body
+        return legacy.request(method, path, query, body).body
     }
 
-    private suspend fun authorizationHeader(): String? = when (val auth = authentication) {
-        Authentication.None -> null
-        is Authentication.Mediagenix -> "Bearer ${requireNotNull(session).token()}"
-        is Authentication.Basic -> {
-            val credentials = "${auth.credentials.username}:${auth.credentials.password}"
-            "Basic ${Base64.getEncoder().encodeToString(credentials.toByteArray(Charsets.UTF_8))}"
-        }
-        is Authentication.Bearer -> "Bearer ${validateToken(auth.tokenProvider(auth.credentials))}"
+    internal fun ensureOpen() {
+        check(!closed.get()) { "Kurosawa client has been closed" }
     }
 
-    private suspend fun login(credentials: Credentials): String {
-        val response = send(
-            "POST", "login", emptyMap(),
-            json.encodeToString(LoginRequest(credentials.username, credentials.password)), null,
-        )
-        if (response.status !in 200..299) {
-            throw AuthenticationException("Mediagenix login returned HTTP ${response.status}")
-        }
-        val result = try {
-            json.decodeFromString<LoginResponse>(response.body)
-        } catch (_: SerializationException) {
-            throw AuthenticationException("Mediagenix login returned an invalid response")
-        }
-        if (result.statusCode != "0") {
-            throw AuthenticationException("Mediagenix login was rejected")
-        }
-        return validateToken(result.token)
-    }
-
-    private fun validateToken(token: String?): String {
-        if (token.isNullOrBlank() || token.any { it.isWhitespace() || it.isISOControl() }) {
-            throw AuthenticationException("Authentication returned an invalid bearer token")
-        }
-        return token
-    }
-
-    private suspend fun send(
+    internal suspend fun send(
+        address: String,
         method: String,
         path: String,
         query: Map<String, String>,
         body: String?,
         authorization: String?,
-    ): Response {
-        val response = client.request(baseUrl + path) {
+    ): HttpExchange {
+        ensureOpen()
+        val response = client.request(address + path) {
             this.method = HttpMethod.parse(method)
             accept(ContentType.Application.Json)
             url { query.forEach { (key, value) -> parameters.append(key, value) } }
@@ -133,7 +87,8 @@ internal class RestTransport(config: KurosawaConfig, private val engine: HttpCli
                 setBody(body)
             }
         }
-        return Response(response.status.value, response.bodyAsText())
+        return HttpExchange(response.status.value, response.bodyAsText(),
+            response.headers.entries().associate { it.key to it.value.toList() })
     }
 
     @PublishedApi
@@ -141,15 +96,8 @@ internal class RestTransport(config: KurosawaConfig, private val engine: HttpCli
         if (Response::class == Unit::class) Unit as Response else json.decodeFromString<Response>(body)
 
     override fun close() {
-        client.close()
-        engine.close()
+        if (closed.compareAndSet(false, true)) {
+            try { client.close() } finally { engine.close() }
+        }
     }
-
-    private class Response(val status: Int, val body: String)
-
-    @Serializable
-    private class LoginRequest(val username: String, val password: String)
-
-    @Serializable
-    private class LoginResponse(val statusCode: String, val token: String? = null)
 }

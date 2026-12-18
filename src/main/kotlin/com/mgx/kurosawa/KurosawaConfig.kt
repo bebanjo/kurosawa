@@ -2,6 +2,7 @@ package com.mgx.kurosawa
 
 import com.mgx.kurosawa.auth.Authentication
 import com.mgx.kurosawa.auth.Credentials
+import com.mgx.kurosawa.json.ValueConverter
 import java.net.URI
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -14,7 +15,15 @@ public class KurosawaConfig internal constructor() {
     public var baseUrl: String = ""
     public var requestTimeout: Duration = 30.seconds
     public var transportSecurityPolicy: TransportSecurityPolicy = TransportSecurityPolicy.STRICT_HTTPS
+    public var valueConverter: ValueConverter? = null
     internal var authentication: Authentication? = null
+    internal val serviceAddresses: MutableMap<String, String> = linkedMapOf()
+
+    /** Complete service root, including its API prefix. New aliases require no SDK release. */
+    public fun service(name: String, address: String) {
+        require(name.isNotBlank()) { "Service name must not be blank" }
+        serviceAddresses[name] = address
+    }
 
     /** Mediagenix Base: POST login with username/password, then cached Bearer authentication. */
     public fun mediagenixAuth(username: String, password: String) {
@@ -41,15 +50,20 @@ public class KurosawaConfig internal constructor() {
     }
 
     internal fun validate() {
-        val uri = URI(baseUrl)
+        validateAddress(baseUrl)
+        serviceAddresses.values.forEach { validateAddress(it) }
+        require(requestTimeout.isFinite() && requestTimeout.inWholeMilliseconds > 0) {
+            "requestTimeout must be finite and at least one millisecond"
+        }
+    }
+
+    private fun validateAddress(address: String) {
+        val uri = URI(address)
         require(uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()) {
             "baseUrl must be an absolute HTTP(S) URL"
         }
         require(uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
             "baseUrl must not include credentials, a query or a fragment"
-        }
-        require(requestTimeout.isFinite() && requestTimeout.inWholeMilliseconds > 0) {
-            "requestTimeout must be finite and at least one millisecond"
         }
         val auth = requireNotNull(authentication) { "Configure mediagenixAuth, noAuth, basicAuth or bearerAuth" }
         require(uri.scheme == "https" ||

@@ -11,6 +11,10 @@ kurosawa:
           password: ${MEDIAGENIX_BASE_PASSWORD_MGX}
           transport-security-policy: STRICT_HTTPS
           request-timeout: 30s
+          services:
+            sports:
+              # Full API root; useful when host/port differs or address is already API-prefixed.
+              address: ${MEDIAGENIX_SPORTS_URL_MGX}
     abc:
       target-systems:
         mgx-base:

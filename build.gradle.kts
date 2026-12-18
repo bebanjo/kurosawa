@@ -28,11 +28,17 @@ dependencies {
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
     implementation(libs.coroutines.core)
+    implementation(kotlin("reflect"))
+    implementation(libs.jackson3.databind)
+    implementation(libs.jackson3.kotlin)
+    compileOnly(libs.jackson2.databind)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(kotlin("test-junit5"))
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.jackson2.databind)
+    testImplementation(libs.jackson2.time)
     testRuntimeOnly(libs.junit.launcher)
 }
 

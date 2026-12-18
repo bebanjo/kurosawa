@@ -2,6 +2,7 @@ package com.mgx.kurosawa.spring
 
 import com.mgx.kurosawa.KurosawaClient
 import com.mgx.kurosawa.kurosawa
+import com.mgx.kurosawa.json.ValueConverter
 import kotlin.time.toKotlinDuration
 import org.springframework.boot.autoconfigure.AutoConfiguration
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass
@@ -12,6 +13,8 @@ import org.springframework.boot.context.properties.bind.Bindable
 import org.springframework.boot.context.properties.bind.Binder
 import org.springframework.context.annotation.Bean
 import org.springframework.core.env.Environment
+import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.ListableBeanFactory
 
 @AutoConfiguration
 @ConditionalOnClass(KurosawaClient::class)
@@ -20,7 +23,12 @@ import org.springframework.core.env.Environment
 public class KurosawaAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean(KurosawaClients::class)
-    public fun kurosawaClients(properties: KurosawaProperties, environment: Environment): KurosawaClients {
+    public fun kurosawaClients(
+        properties: KurosawaProperties,
+        environment: Environment,
+        converters: ObjectProvider<ValueConverter>,
+        beanFactory: ListableBeanFactory,
+    ): KurosawaClients {
         require(properties.tenantsPrefix.isNotBlank()) { "kurosawa.tenants-prefix must not be blank" }
         val tenants = if (properties.tenantsPrefix == "kurosawa.tenants") properties.tenants else {
             requireNotNull(Binder.get(environment).bind(
@@ -29,6 +37,9 @@ public class KurosawaAutoConfiguration {
             ).orElse(null)) { "No tenants configured at '${properties.tenantsPrefix}'" }
         }
         val clients = mutableMapOf<String, MutableMap<String, KurosawaClient>>()
+        val converter by lazy {
+            converters.ifAvailable ?: MapperSelection.select(properties.json.mapperBean, beanFactory)
+        }
         try {
             tenants.forEach { (tenant, config) ->
                 config.targetSystems.filterValues { it.type == "MEDIAGENIX_BASE" }.forEach { (id, target) ->
@@ -41,6 +52,8 @@ public class KurosawaAutoConfiguration {
                         baseUrl = target.address
                         requestTimeout = target.requestTimeout.toKotlinDuration()
                         transportSecurityPolicy = target.transportSecurityPolicy
+                        valueConverter = converter
+                        target.services.forEach { (name, settings) -> service(name, settings.address) }
                         if (target.requiresAuth) {
                             mediagenixAuth(requireNotNull(target.user), requireNotNull(target.password))
                         } else {

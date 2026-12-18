@@ -1,0 +1,154 @@
+[
+  {
+    "method": "POST",
+    "path": "/leagues"
+  },
+  {
+    "method": "GET",
+    "path": "/leagues"
+  },
+  {
+    "method": "PUT",
+    "path": "/leagues/{leagueId}"
+  },
+  {
+    "method": "GET",
+    "path": "/leagues/{leagueId}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/leagues/{leagueId}"
+  },
+  {
+    "method": "POST",
+    "path": "/seasons"
+  },
+  {
+    "method": "GET",
+    "path": "/seasons"
+  },
+  {
+    "method": "PUT",
+    "path": "/seasons/{seasonId}"
+  },
+  {
+    "method": "GET",
+    "path": "/seasons/{seasonId}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/seasons/{seasonId}"
+  },
+  {
+    "method": "POST",
+    "path": "/sportEvents"
+  },
+  {
+    "method": "GET",
+    "path": "/sportEvents"
+  },
+  {
+    "method": "PUT",
+    "path": "/sportEvents/{sportEventId}"
+  },
+  {
+    "method": "GET",
+    "path": "/sportEvents/{sportEventId}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/sportEvents/{sportEventId}"
+  },
+  {
+    "method": "POST",
+    "path": "/teams"
+  },
+  {
+    "method": "GET",
+    "path": "/teams"
+  },
+  {
+    "method": "PUT",
+    "path": "/teams/{teamId}"
+  },
+  {
+    "method": "GET",
+    "path": "/teams/{teamId}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/teams/{teamId}"
+  },
+  {
+    "method": "POST",
+    "path": "/players"
+  },
+  {
+    "method": "GET",
+    "path": "/players"
+  },
+  {
+    "method": "PUT",
+    "path": "/players/{playerId}"
+  },
+  {
+    "method": "GET",
+    "path": "/players/{playerId}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/players/{playerId}"
+  },
+  {
+    "method": "GET",
+    "path": "/contents"
+  },
+  {
+    "method": "GET",
+    "path": "/healthcheck"
+  },
+  {
+    "method": "GET",
+    "path": "/sportKinds"
+  },
+  {
+    "method": "GET",
+    "path": "/locations"
+  },
+  {
+    "method": "GET",
+    "path": "/countries"
+  },
+  {
+    "method": "GET",
+    "path": "/eventStatus"
+  },
+  {
+    "method": "GET",
+    "path": "/eventDays"
+  },
+  {
+    "method": "POST",
+    "path": "/eventDays"
+  },
+  {
+    "method": "GET",
+    "path": "/ruleSets"
+  },
+  {
+    "method": "GET",
+    "path": "/leagueStatus"
+  },
+  {
+    "method": "GET",
+    "path": "/seasonStatus"
+  },
+  {
+    "method": "GET",
+    "path": "/durationStructures"
+  },
+  {
+    "method": "GET",
+    "path": "/subTypes"
+  }
+]

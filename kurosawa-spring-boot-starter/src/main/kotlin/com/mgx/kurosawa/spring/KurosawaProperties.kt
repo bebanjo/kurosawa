@@ -10,6 +10,16 @@ public class KurosawaProperties {
     /** Can point at an application's existing tenant tree, e.g. stats-perform.tenants. */
     public var tenantsPrefix: String = "kurosawa.tenants"
     public var tenants: Map<String, TenantProperties> = emptyMap()
+    public var json: JsonProperties = JsonProperties()
+
+    public class JsonProperties {
+        /** Required when more than one supported application mapper is available. */
+        public var mapperBean: String? = null
+    }
+
+    public class ServiceProperties {
+        public var address: String = ""
+    }
 
     public class TenantProperties {
         public var targetSystems: Map<String, TargetSystemProperties> = emptyMap()
@@ -24,5 +34,6 @@ public class KurosawaProperties {
         public var password: String? = null
         public var requestTimeout: Duration = Duration.ofSeconds(30)
         public var transportSecurityPolicy: TransportSecurityPolicy = TransportSecurityPolicy.STRICT_HTTPS
+        public var services: Map<String, ServiceProperties> = emptyMap()
     }
 }

@@ -11,6 +11,8 @@ for multiple tenants and target systems.
 - Kotlin 2.5.0.
 - Gradle 9.8.1 through the included wrapper; no Gradle installation is required.
 - Ktor Client 3.6.3 with the CIO engine and kotlinx.serialization 1.13.0.
+- Jackson 3.1.4 for the default dynamic converter, aligned with Spring Boot 4.0.7.
+- Optional Jackson 2 application-mapper integration, tested with 2.18.8.
 - The Spring module is tested with Spring Boot 4.0.7.
 
 Dependency versions are centralized in `gradle/libs.versions.toml`. Gradle 9.8.1 is within
@@ -69,14 +71,16 @@ val api = kurosawa {
 
 The implementation follows the [Mediagenix Base authentication documentation](https://www.mediagenix.tv/api-j7d2XD7sFqcdWGeS/docs/112026_r9/Content/Mediagenix%20Base/_General/Security/Authentication.htm):
 
-- Login happens lazily through `POST <baseUrl>/login` with JSON `username` and `password` fields.
+- Login happens lazily through `POST <service-root>/login` with JSON `username` and `password` fields.
+  Generic GET/POST use `baseUrl` as their service root; dynamic resources use the selected service address.
 - A successful response must contain `statusCode: "0"` and a valid `token` value.
 - API requests send `Authorization: Bearer <token>`.
-- Each client caches its token. Concurrent requests share a single login.
+- Each client/service pair caches its token. Concurrent requests in that scope share a single login.
 
 The session does not inspect or verify JWT claims; it reuses the token until a 401 response
 is received. A 401 invalidates that token. A GET logs in again and retries once.
-A POST is **not replayed**: the error is propagated, and the next operation obtains a new token.
+POST, PUT, DELETE, and other writes are **not replayed**: the error is propagated, and the next
+operation obtains a new token.
 A 403 does not trigger another login. Login failures produce an `AuthenticationException`
 that excludes credentials, tokens, and the response body.
 
@@ -176,13 +180,12 @@ Inject the registry and select the tenant and target explicitly:
 
 ```kotlin
 import com.mgx.kurosawa.spring.KurosawaClients
-import kotlinx.serialization.json.JsonElement
 import org.springframework.stereotype.Service
 
 @Service
 class MyIntegration(private val clients: KurosawaClients) {
-    suspend fun leagues(tenant: String): JsonElement =
-        clients[tenant, "mgx-base"].get("sport/v1/leagues")
+    suspend fun leagues(tenant: String) =
+        clients[tenant, "mgx-base"].sports["leagues"].list()
 }
 ```
 
@@ -191,62 +194,269 @@ do not close it or its clients from individual operations. Define your own `Kuro
 bean to override the default registry. `kurosawa.enabled: false` disables the entire
 auto-configuration. `requires-auth: false` keeps a target client enabled without authenticating it.
 
-## Available operations
+## Dynamic REST API
 
-Generic REST operations provide a connection interface and a foundation for future resources.
-Operations are `suspend` functions and run within a coroutine without blocking the calling thread.
-Custom models require `@Serializable` and the serialization plugin in the consuming project.
+The dynamic API preserves all JSON properties and needs no domain DTOs. New attributes
+and new resources beneath a configured API root can be consumed with the same SDK version.
+The server remains responsible for supported routes, verbs, filters, and required fields.
 
-The following paths and models are illustrative and are not yet part of the library's API contract:
+### Read resources and collections
 
 ```kotlin
-import com.mgx.kurosawa.KurosawaClient
-import kotlinx.serialization.Serializable
+import java.time.Instant
 
-@Serializable
-data class League(val id: Long, val name: String)
+val api = clients["mgx", "mgx-base"]
+val league = api.sports["leagues"].get("PL")
 
-@Serializable
-data class NewLeague(val name: String)
+val leagueId: String? by league
+val title: String? by league
+val active: Boolean? by league
+val priority: Int? by league
+val tags: List<String>? by league
+val lastModified: Instant? by league
+val attributes: Map<String, Any?>? by league
 
-suspend fun example(api: KurosawaClient) {
-    api.use { client ->
-        val leagues = client.get<List<League>>(
-            path = "sport/v1/leagues",
-            query = mapOf("name" to "Premier League"),
-        )
-
-        val saved = client.post<League, NewLeague>(
-            path = "sport/v1/leagues",
-            body = NewLeague("Premier League"),
-        )
-
-        // For an operation without a response body:
-        // client.post<Unit, NewLeague>("sport/v1/leagues", NewLeague("Premier League"))
-    }
+val leagues = api.sports["leagues"].list()
+leagues.forEach { item ->
+    val leagueId: String? by item
+    val title: String? by item
+    println("$leagueId - $title")
 }
 ```
 
-JSON responses ignore unknown fields. HTTP statuses outside 200–299 produce an `ApiException`
-with `statusCode` and `responseBody`; its message excludes the response body.
-Network, timeout, cancellation, and deserialization errors propagate to the caller.
-Writes are not retried automatically. Token renewal and one GET retry after a 401 apply only
-to the Mediagenix authentication mode described above.
+`get()` reads a JSON object; `list()` reads a top-level array of JSON objects and returns
+`List<ResourceDocument>`. League and location array shapes have been confirmed from
+supplied server responses. Other server response shapes must be checked before using
+`list()`; object envelopes are not silently unwrapped.
 
-## Planned resource DSL
+Missing keys and explicit JSON null return null for nullable declarations. Incompatible
+values throw `FieldConversionException`, including overflow, fractional numbers requested
+as integers, wrong collection element types, and invalid dates. A missing/null value
+requested as a non-null Kotlin type also throws. Conversion uses the full Kotlin type,
+including nested generics and nullable collection elements. Scalar coercion such as
+`"10"` into `Int` or `true` into `String` is rejected.
 
-Domain resources and models will be added once their API specifications are available:
+Fields use exact names. Use an explicit delegate when a wire name is not an idiomatic
+Kotlin identifier:
 
 ```kotlin
-// Proposed future usage; NOT implemented yet.
-val leagues = api.sports.leagues.list()
-val saved = api.sports.leagues.save(newLeague)
+val schedulingType: String? by league.field("scheduling-type")
+val id: String? by league.field("leagueId")
+val updatedAt: Instant? by league.field("updated_at")
 ```
 
-`sports` and `leagues` can be properties for navigating the API as an object.
-Kotlin property getters cannot be `suspend`, so methods such as `list()` and `save()` will
-perform HTTP requests. This keeps the interface fluent and compatible with coroutines.
-The final syntax, pagination, filters, paths, and write methods depend on the API specifications.
+JSON fields remain accessible through `league.json`. Consumer-owned DTOs are optional:
+`league.decode<MyDto>()` uses the selected mapper and its modules. Dynamic access itself
+does not require `@Serializable` or the Kotlin serialization compiler plugin.
+
+### Filter and paginate
+
+```kotlin
+val leagues = api.sports["leagues"].list(
+    "sportKind" to "Football",
+    "active" to true,
+) {
+    limit = 100
+    offset = 0
+    sort = "-title"
+}
+```
+
+Pairs become Sport API equality expressions in one `filter` parameter:
+`eq(sportKind,Football);eq(active,true)`. A null filter value becomes `null(field)`.
+Field names are dynamic; new names are forwarded, and the server decides whether they
+are searchable. Adding an API attribute does not automatically make it filterable.
+
+`limit` must be positive and `offset` non-negative. Each `list()` performs one search
+request, with at most one authentication retry. It does not retrieve every page or invent
+total counts, server page limits, or cursors. Content search requires a filter on the server.
+
+For explicit vendor expressions:
+
+```kotlin
+val leagues = api.sports["leagues"].list {
+    rawFilter = "eq(sportKind,Football);notNull(title)"
+    parameter("future-option", "value")
+}
+```
+
+Do not combine `rawFilter` with equality pairs. Reserved filter characters such as
+commas, semicolons, parentheses, and control characters require an explicitly formed
+vendor expression; the SDK does not guess the server's quoting rules. Query parameters
+are URL-encoded once. `parameter(...)` handles additional query options, while dedicated
+filter/paging/sort properties handle their reserved parameter names.
+
+### Write resources
+
+```kotlin
+api.sports["leagues"].create {
+    "leagueId" to "PL"
+    "title" to "Premier League"
+    "sportKind" to "Football"
+    "attributes" to obj {
+        "source" to "external"
+        "enabled" to true
+    }
+    "tags" to listOf("live", "football")
+}
+
+val result = api.sports["leagues"].update("PL") {
+    "title" to "English Premier League"
+    "priority" to 10
+    "remarks" to null
+}
+
+api.sports["leagues"].delete("PL")
+```
+
+The scoped `to` function records JSON fields. Construct nested objects with `obj {}`;
+prebuilt maps, lists of `obj {}` values, and supported date/custom values can also be
+supplied. Duplicate keys are rejected. Because the recording `to` shadows Kotlin's
+Pair-producing `to`, build ordinary `mapOf("key" to value)` maps outside the payload
+block, or use `obj {}` inside it.
+
+Absent keys stay absent. Explicit nulls are retained, including in maps, even if the
+application mapper normally excludes null values. Payloads are snapshotted before HTTP
+and are independent across concurrent requests.
+
+- `create` sends POST. In Sport API this means **create or update**, not create-only.
+- `update(id)` sends PUT with the supplied JSON. It does not imitate PATCH or perform
+  a read/merge/write sequence. Check how the server treats omitted fields before
+  relying on partial-update semantics.
+- `delete(id)` sends DELETE.
+
+Mutations return a generic `MutationResult`: `result.response` contains status, headers,
+and the JSON body; `result.document` provides delegated access when the response is an
+object. It is null for an empty response. Sport API normally returns a confirmation
+with `timestamp`, `concept`, and `message`, not the saved object. The SDK preserves
+HTTP 200 versus 201 and does not perform an implicit follow-up GET.
+
+### Navigate paths and add API roots
+
+```kotlin
+val teams = api.sports["leagues"]["PL"]["teams"].list()
+// Equivalent object read:
+val league = api.sports["leagues"]["PL"].get()
+```
+
+Brackets append literal path segments without making requests. IDs are strings and
+segments are encoded once. Chaining does not manufacture server capabilities:
+`/leagues/{id}/teams` is an illustrative nested path and is not in the inspected Sport
+contract. Unsupported routes and verbs propagate the server error.
+
+By default, the dynamic `sports` root appends `sport/v1/` to `baseUrl`, preserving any
+deployment prefix. Its login is resolved under that service root. To override the host,
+port, or complete path in standalone code:
+
+```kotlin
+val api = kurosawa {
+    baseUrl = "https://base.example.com/"
+    mediagenixAuth("api-user", "password-from-configuration")
+    service("sports", "https://sports.example.com/sport/v1/")
+    service("future-api", "https://other.example.com/business/v2/")
+}
+
+// A configured root needs no new static SDK property.
+val resources = api["future-api"]["new-resource"].list()
+```
+
+`api["sports"]` and `api.sports` resolve the same scope. An unconfigured root alias
+fails before HTTP. If `baseUrl` already includes `/sport/v1`, configure the full sports
+address explicitly; the SDK does not guess or strip an existing service suffix.
+Generic `api.get<Response>(...)` and `api.post<Response, Body>(...)` keep their previous
+base URL behavior.
+
+Spring YAML can override addresses per tenant/target:
+
+```yaml
+kurosawa:
+  tenants:
+    mgx:
+      target-systems:
+        mgx-base:
+          address: ${MEDIAGENIX_BASE_URL_MGX}
+          user: ${MEDIAGENIX_BASE_USER_MGX}
+          password: ${MEDIAGENIX_BASE_PASSWORD_MGX}
+          services:
+            sports:
+              address: ${MEDIAGENIX_SPORTS_URL_MGX}
+```
+
+The root client owns one HTTP client/engine. Each API scope owns an independent JWT
+session, even when hosts or usernames match. Service overrides inherit the target's
+credentials, timeout, auth flag, and transport policy. Closing the parent closes HTTP
+resources once; response snapshots remain usable independently.
+
+### Jackson 2 and Jackson 3
+
+The default standalone converter is `Jackson3ValueConverter`, with Java time support
+and the Kotlin module for optional DTO decoding. Both adapter types implement
+`com.mgx.kurosawa.json.ValueConverter`. Configure mappers before creating clients;
+custom converters must support concurrent calls.
+
+```kotlin
+import com.mgx.kurosawa.json.Jackson2ValueConverter
+import com.mgx.kurosawa.json.Jackson3ValueConverter
+
+val api = kurosawa {
+    baseUrl = "https://base.example.com/"
+    noAuth()
+    valueConverter = Jackson2ValueConverter(applicationObjectMapper)
+    // For Jackson 3: valueConverter = Jackson3ValueConverter(applicationJsonMapper)
+}
+```
+
+Jackson 2 is an optional application dependency: provide `jackson-databind` and the
+modules you use, such as `jackson-datatype-jsr310` for Java time. The adapter copies the
+configured mapper, preserving its customizations. Jackson 3's immutable application
+mapper is reused read-only. Neither adapter registers replacement modules on your
+mapper or modifies its configuration. Custom date formats and serializers are retained;
+requested types unsupported by that mapper produce a conversion error.
+
+In Spring Boot, a `ValueConverter` bean takes precedence. Otherwise the starter wraps
+the single supported application mapper bean, whether Jackson 2 or 3. If several mapper
+beans exist, select one explicitly:
+
+```yaml
+kurosawa:
+  json:
+    mapper-bean: objectMapper
+```
+
+With no application mapper bean, the starter uses the standalone default. An explicit
+converter overrides mapper selection. Keep the Jackson core/databind/Kotlin module
+versions compatible with the application's dependency management. The adapters are
+tested with Jackson 2.18.8 and Jackson 3.1.4, alongside Spring Boot 4.0.7.
+
+### Errors, raw responses, and contract coverage
+
+HTTP statuses outside 200–299 produce `ApiException` with `statusCode`, `responseBody`,
+and optional parsed `error` JSON for validation details such as 422 messages. The default
+exception message excludes the response body. Network, timeout, and cancellation errors
+propagate. A Mediagenix GET may refresh a rejected JWT once; writes are never replayed.
+
+Use the explicit response operation for other JSON shapes or complete HTTP metadata:
+
+```kotlin
+val response = api.sports["healthcheck"].request()
+println(response.statusCode)
+println(response.body)
+```
+
+`request(method, parameters, body)` supports explicit query dialects and arbitrary JSON
+values. Malformed JSON and unexpected object/collection shapes produce
+`UnexpectedResponseException` rather than silently changing the response shape.
+
+Contract tests exercise all 38 method/path pairs from the inspected Sport OpenAPI with
+synthetic payloads through the same engine. This verifies routing and shared behavior,
+not unobserved production response shapes or unsupported nested routes. Live validation
+against a Mediagenix deployment and full Helios integration remain separate checks.
+
+### Existing generic operations
+
+The existing `get<Response>()` and `post<Response, Body>()` methods remain available.
+Those methods use kotlinx.serialization; custom DTOs need `@Serializable` and the
+serialization compiler plugin. Their type-inferred GET form is also preserved.
 
 ## Using the core client in another project
 
@@ -283,8 +493,9 @@ For Maven:
 
 Both modules generate Java 17 bytecode and Kotlin 2.5.0 metadata. Before integrating with
 Helios or another application, check its Kotlin compiler and managed dependency versions
-against the versions listed above. Full integration with Helios and a live Mediagenix server
-has not yet been verified.
+against the versions listed above. A separate Kotlin 2.4 consumer has been compiled against
+the built SDK JAR and executed on Java 17, including delegates and nested generic types.
+Full integration with Helios and a live Mediagenix server has not yet been verified.
 
 ## Project structure
 
@@ -295,7 +506,9 @@ src/main/kotlin/com/mgx/kurosawa/
 ├── TransportSecurityPolicy.kt
 ├── ApiException.kt         # Unsuccessful HTTP responses
 ├── auth/                  # Credentials, authentication, and token sessions
-└── internal/              # HTTP transport and serialization
+├── dynamic/               # Navigation, documents, delegates, queries, and payloads
+├── json/                  # Converter interface and Jackson 2/3 adapters
+└── internal/              # HTTP transport, service scopes, and conversion checks
 src/test/kotlin/            # Core client and authentication tests
 kurosawa-spring-boot-starter/
 ├── src/main/kotlin/        # Properties, auto-configuration, and client registry

@@ -8,3 +8,6 @@ build/
 .env
 .env.*
 local.properties
+
+# Local working plans; remove after implementation.
+/docs/plans/
