@@ -1,7 +1,7 @@
 # Kurosawa
 
-A Kotlin/JVM client library for Mediagenix Base REST APIs, designed for use in Helios
-and other JVM applications. The core module is independent of Spring and Apache Camel.
+A Kotlin/JVM client library for [Mediagenix Base REST APIs](https://www.mediagenix.tv/api-j7d2XD7sFqcdWGeS/docs/112026_r9/Content/Mediagenix%20Base/_General/API%20Overview.htm),
+designed for use in Helios and other JVM applications. The core module is independent of Spring and Apache Camel.
 The optional `kurosawa-spring-boot-starter` adds YAML configuration and manages clients
 for multiple tenants and target systems.
 
@@ -50,7 +50,118 @@ The Maven group is `tv.mediagenix`, following the company's reversed domain name
 Public Kotlin packages use `tv.mediagenix.kurosawa`.
 
 Source JARs are included. The group and version are configured in `build.gradle.kts`.
-Artifacts have not been published to Maven Central, and remote publication is not configured.
+Maven Central publication is not configured.
+
+## Manual publication to GitHub Packages
+
+Both modules publish to `https://maven.pkg.github.com/bebanjo/kurosawa`, matching this
+project's GitHub repository. The shared configuration in `build.gradle.kts` applies
+to both Maven publications, including their source JARs and dependency metadata.
+
+### Credentials
+
+Use your GitHub username and a personal access token **(classic)** with `write:packages`
+and write access to the repository. Authorize the token for the organization if its SSO
+policy requires it. See [GitHub's authentication documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry#authenticating-to-github-packages).
+
+Gradle resolves these credentials only when a publishing task needs them. Ordinary
+builds, tests, and `publishToMavenLocal` do not require GitHub credentials.
+
+For a terminal session, run the following in Bash or Zsh. When `read` waits, paste the
+token and press Enter; input is hidden and the token is not entered in shell history:
+
+```bash
+export ORG_GRADLE_PROJECT_GitHubPackagesUsername="YOUR_GITHUB_USERNAME"
+read -rs ORG_GRADLE_PROJECT_GitHubPackagesPassword
+export ORG_GRADLE_PROJECT_GitHubPackagesPassword
+```
+
+Alternatively, add the following properties to your **user-level**
+`~/.gradle/gradle.properties`, outside this repository:
+
+```properties
+GitHubPackagesUsername=YOUR_GITHUB_USERNAME
+GitHubPackagesPassword=YOUR_CLASSIC_PAT
+```
+
+Replace the placeholders locally. Keep credentials out of the project's tracked
+`gradle.properties`, build scripts, and command-line arguments. Gradle also supports
+the environment variables above as project properties; see
+[Gradle project properties](https://docs.gradle.org/current/userguide/build_environment.html#sec:project_properties).
+
+### Publish both modules
+
+From the repository root, verify the build first, then publish:
+
+```bash
+./gradlew clean build
+./gradlew publishAllPublicationsToGitHubPackagesRepository
+```
+
+The second command publishes both `tv.mediagenix:kurosawa` and
+`tv.mediagenix:kurosawa-spring-boot-starter` with the version defined in the root build
+script. The current version is `0.1.0-SNAPSHOT`; change it in `build.gradle.kts` when
+preparing a release. The starter inherits the core module's version.
+
+To inspect the publication task graph without uploading anything:
+
+```bash
+./gradlew publishAllPublicationsToGitHubPackagesRepository --dry-run
+```
+
+Publication is manual and uses Gradle's Maven Publish plugin. No GitHub Actions
+workflow is required.
+
+### Consume from Helios or another Maven application
+
+GitHub's Maven registry requires authentication to download public packages too.
+Consumers need a classic token with `read:packages` and access to the package.
+See [GitHub's Maven registry documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry).
+
+Add the repository and dependency to the consuming application's POM:
+
+```xml
+<repositories>
+    <repository>
+        <id>GitHubPackages</id>
+        <url>https://maven.pkg.github.com/bebanjo/kurosawa</url>
+        <releases>
+            <enabled>true</enabled>
+        </releases>
+        <snapshots>
+            <enabled>true</enabled>
+        </snapshots>
+    </repository>
+</repositories>
+
+<dependencies>
+    <dependency>
+        <groupId>tv.mediagenix</groupId>
+        <artifactId>kurosawa-spring-boot-starter</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+</dependencies>
+```
+
+The starter brings in the core module transitively. For applications without Spring,
+use `kurosawa` as the artifact ID instead.
+
+Merge this server into your local `~/.m2/settings.xml`. It reads the same environment
+variables as the publishing example; set them with the consumer's username and token
+when downloading packages. Credentials stored only in Gradle's user properties are
+not automatically available to Maven.
+
+```xml
+<settings>
+    <servers>
+        <server>
+            <id>GitHubPackages</id>
+            <username>${env.ORG_GRADLE_PROJECT_GitHubPackagesUsername}</username>
+            <password>${env.ORG_GRADLE_PROJECT_GitHubPackagesPassword}</password>
+        </server>
+    </servers>
+</settings>
+```
 
 ## Configuration and authentication
 
@@ -128,7 +239,8 @@ Add the starter, which includes the core client transitively:
 
 For Gradle: `implementation("tv.mediagenix:kurosawa-spring-boot-starter:0.1.0-SNAPSHOT")`.
 The starter is discovered automatically; package scanning and manual configuration imports
-are not required. These coordinates currently require the [local installation](#local-installation).
+are not required. Install the artifacts [locally](#local-installation), or configure
+[GitHub Packages](#manual-publication-to-github-packages) after publishing them there.
 For Gradle consumers, include `mavenLocal()` alongside `mavenCentral()` in your repositories.
 
 The default YAML structure is:
@@ -198,6 +310,9 @@ bean to override the default registry. `kurosawa.enabled: false` disables the en
 auto-configuration. `requires-auth: false` keeps a target client enabled without authenticating it.
 
 ## Dynamic REST API
+
+See the [public Mediagenix Base API overview](https://www.mediagenix.tv/api-j7d2XD7sFqcdWGeS/docs/112026_r9/Content/Mediagenix%20Base/_General/API%20Overview.htm)
+for the available APIs and their methods.
 
 The dynamic API preserves all JSON properties and needs no domain DTOs. New attributes
 and new resources beneath a configured API root can be consumed with the same SDK version.

@@ -1,3 +1,6 @@
+import org.gradle.api.credentials.PasswordCredentials
+import org.gradle.api.publish.PublishingExtension
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -59,6 +62,21 @@ publishing {
                         url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
                         distribution = "repo"
                     }
+                }
+            }
+        }
+    }
+}
+
+allprojects {
+    plugins.withId("maven-publish") {
+        extensions.configure<PublishingExtension> {
+            repositories {
+                maven {
+                    name = "GitHubPackages"
+                    url = uri("https://maven.pkg.github.com/bebanjo/kurosawa")
+                    // Gradle resolves GitHubPackagesUsername/Password only when publishing.
+                    credentials(PasswordCredentials::class)
                 }
             }
         }
