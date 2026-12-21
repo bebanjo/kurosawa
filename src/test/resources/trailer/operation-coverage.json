@@ -1,0 +1,106 @@
+[
+  {
+    "method": "POST",
+    "path": "/trailerCampaigns"
+  },
+  {
+    "method": "PUT",
+    "path": "/trailerCampaigns/{trailerCampaignId}"
+  },
+  {
+    "method": "GET",
+    "path": "/trailerCampaigns/{trailerCampaignId}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/trailerCampaigns/{trailerCampaignId}"
+  },
+  {
+    "method": "POST",
+    "path": "/trailers"
+  },
+  {
+    "method": "GET",
+    "path": "/trailers"
+  },
+  {
+    "method": "PUT",
+    "path": "/trailers/{trailerId}"
+  },
+  {
+    "method": "GET",
+    "path": "/trailers/{trailerId}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/trailers/{trailerId}"
+  },
+  {
+    "method": "POST",
+    "path": "/crtAssignments"
+  },
+  {
+    "method": "PUT",
+    "path": "/crtAssignments/{Id}"
+  },
+  {
+    "method": "GET",
+    "path": "/crtAssignments/{Id}"
+  },
+  {
+    "method": "DELETE",
+    "path": "/crtAssignments/{Id}"
+  },
+  {
+    "method": "GET",
+    "path": "/trailerTypes"
+  },
+  {
+    "method": "GET",
+    "path": "/versionTypes"
+  },
+  {
+    "method": "GET",
+    "path": "/departments"
+  },
+  {
+    "method": "GET",
+    "path": "/categories"
+  },
+  {
+    "method": "GET",
+    "path": "/contentTargetGroups"
+  },
+  {
+    "method": "GET",
+    "path": "/contentvalues"
+  },
+  {
+    "method": "GET",
+    "path": "/types/{typeId}/statuses"
+  },
+  {
+    "method": "GET",
+    "path": "/priorities"
+  },
+  {
+    "method": "GET",
+    "path": "/targetGroups"
+  },
+  {
+    "method": "GET",
+    "path": "/templates"
+  },
+  {
+    "method": "GET",
+    "path": "/ancineClassifications"
+  },
+  {
+    "method": "GET",
+    "path": "/dropdown/customAttribute/{attributeName}"
+  },
+  {
+    "method": "GET",
+    "path": "/healthcheck"
+  }
+]

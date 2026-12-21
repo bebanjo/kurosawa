@@ -15,9 +15,6 @@ stats-perform:
           address: ${STATS_PERFORM_MEDIAGENIX_BASE_API_URL_MGX}
           requires-auth: false
           transport-security-policy: ALLOW_HTTP
-          services:
-            sports:
-              address: ${STATS_PERFORM_MEDIAGENIX_SPORTS_API_URL_MGX}
     abc:
       sports:
         - basketball
@@ -29,6 +26,10 @@ stats-perform:
           user: ${STATS_PERFORM_MEDIAGENIX_BASE_API_USER_ABC}
           password: ${STATS_PERFORM_MEDIAGENIX_BASE_API_PASSWORD_ABC}
           transport-security-policy: STRICT_HTTPS
-          services:
-            sports:
-              address: ${STATS_PERFORM_MEDIAGENIX_SPORTS_API_URL_ABC}
+
+# Optional: add under the relevant target-system. Variables can differ per tenant.
+# services:
+#   sports:
+#     override-url: ${STATS_PERFORM_SPORTS_SERVICE_OVERRIDE_URL_MGX:}
+#   trailer:
+#     override-url: ${STATS_PERFORM_TRAILER_SERVICE_OVERRIDE_URL_MGX:}

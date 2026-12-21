@@ -11,11 +11,14 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /** An immutable resource path. Navigation never performs HTTP. */
-public class ResourceNode internal constructor(
+public open class ResourceNode internal constructor(
     private val transport: ServiceTransport,
     private val converter: ValueConverter,
     private val segments: List<String>,
 ) {
+    /** Shares the immutable path, converter and service session with a navigation facade. */
+    internal constructor(resource: ResourceNode) : this(resource.transport, resource.converter, resource.segments)
+
     /** Varargs let brackets navigate while get(id: String) remains a suspend HTTP operation. */
     public operator fun get(vararg pathSegments: String): ResourceNode {
         require(pathSegments.isNotEmpty()) { "At least one resource segment is required" }

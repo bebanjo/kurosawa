@@ -9,6 +9,8 @@ import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.JsonNames
 
 internal class ServiceTransport(
     private val owner: RestTransport,
@@ -71,5 +73,6 @@ internal class ServiceTransport(
     private class LoginRequest(val username: String, val password: String)
 
     @Serializable
-    private class LoginResponse(val statusCode: String, val token: String? = null)
+    @OptIn(ExperimentalSerializationApi::class)
+    private class LoginResponse(@JsonNames("statuscode") val statusCode: String, val token: String? = null)
 }

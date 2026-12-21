@@ -107,6 +107,47 @@ class DynamicSpringIntegrationTest {
     }
 
     @Test
+    fun `fluent namespaces use service overrides from the tenant registry`() {
+        val paths = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress("localhost", 0), 0).apply {
+            createContext("/") { exchange ->
+                paths += exchange.requestURI.path
+                val body = "[]".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            start()
+        }
+        try {
+            runner.withPropertyValues(*target,
+                "kurosawa.tenants.mgx.target-systems.base.transport-security-policy=ALLOW_HTTP",
+                "kurosawa.tenants.mgx.target-systems.base.services.sports.address=http://localhost:${server.address.port}/mgx/sport/v1",
+                "kurosawa.tenants.mgx.target-systems.base.services.trailer.address=http://localhost:${server.address.port}/mgx/trailer/v1",
+                "kurosawa.tenants.abc.target-systems.base.address=https://abc.test/",
+                "kurosawa.tenants.abc.target-systems.base.requires-auth=false",
+                "kurosawa.tenants.abc.target-systems.base.transport-security-policy=ALLOW_HTTP",
+                "kurosawa.tenants.abc.target-systems.base.services.sports.address=http://localhost:${server.address.port}/abc/sport/v1",
+                "kurosawa.tenants.abc.target-systems.base.services.trailer.address=http://localhost:${server.address.port}/abc/trailer/v1",
+            ).run { context ->
+                assertNull(context.startupFailure)
+                val clients = context.getBean(KurosawaClients::class.java)
+                runBlocking {
+                    for (tenant in listOf("mgx", "abc")) {
+                        val api = clients[tenant, "base"]
+                        val previousType: tv.mediagenix.kurosawa.dynamic.ResourceNode = api.sports
+                        assertNotNull(previousType)
+                        assertTrue(api.sports.leagues.list().isEmpty())
+                        assertTrue(api.trailer.trailers.list().isEmpty())
+                    }
+                }
+            }
+            assertEquals(listOf("/mgx/sport/v1/leagues", "/mgx/trailer/v1/trailers",
+                "/abc/sport/v1/leagues", "/abc/trailer/v1/trailers"), paths)
+        } finally { server.stop(0) }
+    }
+
+    @Test
     fun `configured service addresses obey the target transport policy`() {
         runner.withPropertyValues(*target,
             "kurosawa.tenants.mgx.target-systems.base.services.sports.address=http://localhost:8888/sport/v1")

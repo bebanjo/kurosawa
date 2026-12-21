@@ -11,10 +11,6 @@ kurosawa:
           password: ${MEDIAGENIX_BASE_PASSWORD_MGX}
           transport-security-policy: STRICT_HTTPS
           request-timeout: 30s
-          services:
-            sports:
-              # Full API root; useful when host/port differs or address is already API-prefixed.
-              address: ${MEDIAGENIX_SPORTS_URL_MGX}
     abc:
       target-systems:
         mgx-base:
@@ -22,3 +18,10 @@ kurosawa:
           address: ${MEDIAGENIX_BASE_URL_ABC:http://localhost:8888}
           requires-auth: false
           transport-security-policy: ALLOW_HTTP
+
+# Optional: add under a target-system to replace a complete API root independently.
+# services:
+#   sports:
+#     override-url: ${SPORTS_SERVICE_OVERRIDE_URL:}
+#   trailer:
+#     override-url: ${TRAILER_SERVICE_OVERRIDE_URL:}

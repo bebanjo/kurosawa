@@ -2,6 +2,8 @@ package tv.mediagenix.kurosawa
 
 import tv.mediagenix.kurosawa.internal.RestTransport
 import tv.mediagenix.kurosawa.dynamic.ResourceNode
+import tv.mediagenix.kurosawa.navigation.SportsApi
+import tv.mediagenix.kurosawa.navigation.TrailerApi
 import tv.mediagenix.kurosawa.json.Jackson3ValueConverter
 import tv.mediagenix.kurosawa.json.ValueConverter
 import io.ktor.client.engine.HttpClientEngine
@@ -29,7 +31,13 @@ public class KurosawaClient internal constructor(
 ) : Closeable {
     private val resources = ConcurrentHashMap<String, ResourceNode>()
 
-    public val sports: ResourceNode get() = this["sports"]
+    @get:JvmName("getSportsApi")
+    public val sports: SportsApi get() = SportsApi(this["sports"])
+
+    /** Retains the original JVM descriptor for already compiled consumers. */
+    public fun getSports(): ResourceNode = this["sports"]
+
+    public val trailer: TrailerApi get() = TrailerApi(this["trailer"])
 
     /** Varargs keep bracket navigation distinct from the existing type-inferred generic GET. */
     public operator fun get(vararg services: String): ResourceNode {
