@@ -53,7 +53,11 @@ public class KurosawaAutoConfiguration {
                         requestTimeout = target.requestTimeout.toKotlinDuration()
                         transportSecurityPolicy = target.transportSecurityPolicy
                         valueConverter = converter
-                        target.services.forEach { (name, settings) -> service(name, settings.address) }
+                        target.services.forEach { (name, settings) ->
+                            val override = settings.overrideUrl.takeIf { it.isNotBlank() }
+                                ?: settings.address.takeIf { it.isNotBlank() }
+                            if (override != null) service(name, override)
+                        }
                         if (target.requiresAuth) {
                             mediagenixAuth(requireNotNull(target.user), requireNotNull(target.password))
                         } else {

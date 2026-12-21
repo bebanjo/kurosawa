@@ -18,6 +18,9 @@ public class KurosawaProperties {
     }
 
     public class ServiceProperties {
+        /** Optional complete API root. Blank values are ignored. */
+        public var overrideUrl: String = ""
+        /** Legacy alias for override-url; a non-blank override-url takes precedence. */
         public var address: String = ""
     }
 

@@ -37,8 +37,10 @@ internal class RestTransport(config: KurosawaConfig, private val engine: HttpCli
     internal fun service(name: String): ServiceTransport {
         ensureOpen()
         return scopes.computeIfAbsent(name) {
-            val address = addresses[name] ?: if (name == "sports") baseUrl + "sport/v1/" else {
-                throw IllegalArgumentException("No address configured for service '$name'")
+            val address = addresses[name] ?: when (name) {
+                "sports" -> baseUrl + "sport/v1/"
+                "trailer" -> baseUrl + "trailer/v1/"
+                else -> throw IllegalArgumentException("No address configured for service '$name'")
             }
             ServiceTransport(this, address.trimEnd('/') + "/", authentication)
         }
