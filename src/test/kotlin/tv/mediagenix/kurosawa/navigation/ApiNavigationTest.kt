@@ -10,7 +10,9 @@ import io.ktor.http.*
 import io.ktor.http.content.TextContent
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -129,7 +131,7 @@ class ApiNavigationTest {
 
     @Test
     fun `concurrent fluent navigation shares cached sessions but isolates services and clients`() = runTest {
-        val logins = mutableMapOf<String, Int>()
+        val logins = ConcurrentHashMap<String, Int>()
         fun tenant(user: String) = createClient({
             baseUrl = "https://shared.test/prefix/"
             mediagenixAuth(user, "secret-$user")
@@ -141,7 +143,7 @@ class ApiNavigationTest {
                     val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
                     assertEquals(user, body.getValue("username").jsonPrimitive.content)
                     assertEquals("secret-$user", body.getValue("password").jsonPrimitive.content)
-                    logins[key] = (logins[key] ?: 0) + 1
+                    logins.merge(key, 1, Int::plus)
                     // Trailer's documented lowercase spelling and Sports' existing spelling.
                     val status = if (service == "trailer") "statuscode" else "statusCode"
                     respond("""{"$status":"0","token":"$key"}""", headers = jsonHeaders)
@@ -153,9 +155,19 @@ class ApiNavigationTest {
             }
         }
         tenant("mgx").use { mgx -> tenant("abc").use { abc ->
-            val resources = listOf(mgx.sports.leagues, mgx.trailer.trailers, abc.sports.leagues, abc.trailer.trailers)
+            val resources: List<() -> ResourceNode> = listOf(
+                { mgx.sports.leagues },
+                { mgx.trailer.trailers },
+                { abc.sports.leagues },
+                { abc.trailer.trailers },
+            )
+            for (navigate in resources) {
+                val _ = navigate()
+            }
             assertTrue(logins.isEmpty())
-            (1..10).flatMap { resources.map { node -> async { node.list() } } }.awaitAll()
+            (1..10).flatMap {
+                resources.map { navigate -> async(Dispatchers.Default) { navigate().list() } }
+            }.awaitAll()
         } }
         assertEquals(mapOf("mgx-sport" to 1, "mgx-trailer" to 1, "abc-sport" to 1, "abc-trailer" to 1), logins)
     }
